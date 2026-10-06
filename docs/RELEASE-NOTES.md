@@ -1,12 +1,13 @@
-Application Atlas 1.1.0 adds deadlines and a small celebration for your first offer.
+Application Atlas 1.1.1 adds the ability to remove application journey steps.
 
-- New **Deadlines** sidebar tab: only applications with a deadline, upcoming dates closest first, then overdue entries.
-- **Days till deadline** shows days left, due today, or days overdue, using calendar days.
-- A one-time congratulations prompt after the first newly recorded offer includes an optional [Buy Me a Coffee](https://buymeacoffee.com/wagnerjon) link. Dismiss it freely; all features remain free. Existing offers and backup restores do not trigger it.
+- Use the trash button beside a step, or **Remove step** in the step editor.
+- Removing the latest step restores the previous status. Removing the only step resets the journey to Draft.
+- Choose **Save application** to keep removals, or **Cancel** to discard them. Sent dates and attached documents are preserved.
+- Saved removals update the dashboard, Sankey, and status filters.
 
 ## Download
 
-Choose **Application-Atlas-1.1.0-macOS-universal.zip** for Apple Silicon or Intel, running macOS 14 or later. Source code assets do not contain the compiled app.
+Choose **Application-Atlas-1.1.1-macOS-universal.zip** for Apple Silicon or Intel, running macOS 14 or later. Source code assets do not contain the compiled app.
 
 This app is **not notarized and has no Apple Developer ID signature**. Read the attached **INSTALL.md** for Apple's per-app Open Anyway procedure. Keep Gatekeeper enabled.
 

@@ -65,18 +65,26 @@ struct ApplicationEditor: View {
                 }
                 Section("Application journey") {
                     ForEach(application.history) { event in
-                        Button { editingStep = event } label: {
-                            HStack {
-                                Circle().fill(event.status.color).frame(width: 8, height: 8)
-                                Text(event.status.rawValue)
-                                Spacer()
-                                Text(event.date?.formatted(date: .abbreviated, time: .omitted) ?? "Date not recorded")
-                                    .font(.caption).foregroundStyle(.secondary)
-                                Image(systemName: "pencil").foregroundStyle(.secondary)
-                            }.contentShape(Rectangle())
-                        }.buttonStyle(.plain)
-                            .help("Edit this step’s status and date")
-                            .accessibilityLabel("Edit step: \(event.status.rawValue), \(event.date?.formatted(date: .abbreviated, time: .omitted) ?? "date not recorded")")
+                        HStack {
+                            Button { editingStep = event } label: {
+                                HStack {
+                                    Circle().fill(event.status.color).frame(width: 8, height: 8)
+                                    Text(event.status.rawValue)
+                                    Spacer()
+                                    Text(event.date?.formatted(date: .abbreviated, time: .omitted) ?? "Date not recorded")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                    Image(systemName: "pencil").foregroundStyle(.secondary)
+                                }.contentShape(Rectangle())
+                            }.buttonStyle(.plain)
+                                .help("Edit this step’s status and date")
+                                .accessibilityLabel("Edit step: \(event.status.rawValue), \(event.date?.formatted(date: .abbreviated, time: .omitted) ?? "date not recorded")")
+                            Button(role: .destructive) { application.removeStep(id: event.id) } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Remove this step; removing the only step resets the journey to Draft")
+                            .accessibilityLabel("Remove step: \(event.status.rawValue), \(event.date?.formatted(date: .abbreviated, time: .omitted) ?? "date not recorded")")
+                        }
                     }
                     Picker("Next step", selection: $nextStatus) {
                         ForEach(ApplicationStatus.allCases) { Text($0.rawValue).tag($0) }
@@ -85,7 +93,7 @@ struct ApplicationEditor: View {
                     Button {
                         application.addStep(nextStatus, on: stepDate)
                     } label: { Label("Add step", systemImage: "plus.circle") }
-                    Text("Click a step to edit its status or date, or add another step below. Steps stay in their recorded order. Save application to keep your changes.")
+                    Text("Click a step to edit it, or use the trash button to remove it. Removing the only step resets the journey to Draft. Steps stay in their recorded order. Save application to keep your changes.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section {
@@ -107,9 +115,9 @@ struct ApplicationEditor: View {
             }.formStyle(.grouped)
         }.frame(width: 670, height: 760)
             .sheet(item: $editingStep) { event in
-                StepEditor(event: event) { updated in
+                StepEditor(event: event, onApply: { updated in
                     application.updateStep(id: updated.id, status: updated.status, date: updated.date)
-                }
+                }, onRemove: { application.removeStep(id: event.id) })
             }
             .onDisappear { if !committed { store.removeUnused(imported) } }
             .alert("Unable to attach file", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) { Button("OK") { importError = nil } } message: { Text(importError ?? "") }
@@ -128,6 +136,7 @@ private struct StepEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var event: StatusEvent
     let onApply: (StatusEvent) -> Void
+    let onRemove: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Edit journey step").font(.title2.bold())
@@ -143,6 +152,7 @@ private struct StepEditor: View {
             Text("This updates the existing step. Save the application afterwards to keep the change.")
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
+                Button("Remove step", role: .destructive) { onRemove(); dismiss() }
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Apply changes") { onApply(event); dismiss() }

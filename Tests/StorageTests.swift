@@ -101,6 +101,34 @@ import MapKit
         assert(editedLegacy.status == .withdrawn && editedLegacy.history.count == 1 && editedLegacy.history[0].date == newDate)
         corrected.updateStep(id: originalIDs[1], status: .interview, date: nil)
         assert(corrected.history[1].date == nil)
+        var trimmed = afterRejection
+        let retainedSentDate = trimmed.sentDate
+        let retainedAttachment = trimmed.attachments[0]
+        trimmed.removeStep(id: UUID())
+        assert(trimmed.history.map(\.id) == originalIDs, "Unknown step IDs must be ignored")
+        trimmed.removeStep(id: originalIDs[1])
+        assert(trimmed.history.map(\.id) == [originalIDs[0], originalIDs[2]])
+        assert(trimmed.status == .rejected && !trimmed.reached(.interview))
+        assert(reloaded.save(trimmed))
+        var savedTrimmed = ApplicationStore(directory: root).applications[0]
+        assert(savedTrimmed.history.count == 2 && !savedTrimmed.reached(.interview))
+        assert(!ApplicationPipeline([savedTrimmed]).nodes.contains { $0.status == .interview })
+        savedTrimmed.removeStep(id: originalIDs[2])
+        assert(savedTrimmed.status == .sent && !savedTrimmed.reached(.rejected))
+        assert(reloaded.save(savedTrimmed))
+        savedTrimmed = ApplicationStore(directory: root).applications[0]
+        assert(savedTrimmed.history.count == 1 && savedTrimmed.status == .sent)
+        savedTrimmed.removeStep(id: originalIDs[0])
+        assert(savedTrimmed.status == .draft && savedTrimmed.history.count == 1)
+        assert(savedTrimmed.history[0].date == nil && !savedTrimmed.reached(.sent))
+        assert(savedTrimmed.sentDate == retainedSentDate && savedTrimmed.attachments[0] == retainedAttachment)
+        assert(reloaded.save(savedTrimmed))
+        let cleared = ApplicationStore(directory: root).applications[0]
+        assert(cleared.status == .draft && cleared.history.count == 1, "Saving must not resurrect removed steps")
+        var removedLegacy = legacy
+        removedLegacy.removeStep(id: legacy.history[0].id)
+        assert(removedLegacy.status == .draft && !removedLegacy.reached(.interview))
+        print("PASS: removing middle, final, only and legacy steps; persistence and Sankey updates")
         let orphan = try reloaded.importAttachment(original)
         reloaded.removeUnused([orphan, attachment])
         assert(!FileManager.default.fileExists(atPath: reloaded.fileURL(orphan).path))

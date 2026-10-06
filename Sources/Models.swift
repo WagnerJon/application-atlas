@@ -81,6 +81,15 @@ struct Application: Codable, Identifiable {
             sentDate = date
         }
     }
+    mutating func removeStep(id: UUID) {
+        var events = history
+        guard let index = events.firstIndex(where: { $0.id == id }) else { return }
+        events.remove(at: index)
+        // Every application needs a current status, even after its journey is cleared.
+        if events.isEmpty { events = [StatusEvent(status: .draft, date: nil)] }
+        statusHistory = events
+        status = events.last!.status
+    }
     mutating func addStep(_ status: ApplicationStatus, on date: Date) {
         var events = history
         events.append(StatusEvent(status: status, date: date))
