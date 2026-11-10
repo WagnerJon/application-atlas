@@ -49,7 +49,7 @@ If Application Atlas is useful to you, you can [buy me a coffee](https://buymeac
 
 ## Features
 
-- Overview with counts and a proportional Sankey: all applications → your categories → successive recorded steps.
+- Overview with counts, percentages of all applications, and a proportional Sankey: all applications → your categories → successive recorded steps. The Interviews card counts each application that reached an interview once, even if it moved on to another status.
 - Searchable application list with type and status filters. Click **Status** to sort by application stage or **Sent** to sort by sent date; click again to reverse. The arrow shows the direction. Unsent applications stay last within each status group or date sort.
 - Role, organization, location, opportunity URL, notes, sent date, and optional deadline.
 - Draft, awaiting response, response received, interview, offer, rejected, and withdrawn statuses.
@@ -59,7 +59,7 @@ If Application Atlas is useful to you, you can [buy me a coffee](https://buymeac
 - Applications awaiting a reply show **Sent today**, **Waiting 1 day**, or **Waiting N days**, based on the sent date and local calendar. The label refreshes while the app is open and disappears after the status changes.
 - Edit records, open documents, and delete with confirmation. Command-N adds an application.
 
-The Sankey shows recorded transitions in step order. Existing records start at their previously saved status; earlier dates and steps are not invented. Status clicks match any recorded step (including earlier interviews); the current-status dropdown and summary counts refer to the latest status. A status can appear in multiple step columns, and clicking any occurrence matches all applications that reached it. Responses include response received, interview, offer, and rejected. Drafts are included in total applications. No sample records are added to your real data.
+The Sankey shows recorded transitions in step order. Existing records start at their previously saved status; earlier dates and steps are not invented. Status clicks match any recorded step (including earlier interviews); the current-status dropdown and the Awaiting Reply, Responses, and Offers cards refer to the latest status. A status can appear in multiple step columns, and clicking any occurrence matches all applications that reached it. Responses include response received, interview, offer, and rejected. Drafts are included in total applications. No sample records are added to your real data.
 
 The app includes a smiling globe with an academic cap as its Finder, Dock, and sidebar icon. The source image and generation prompt are in `Assets/`.
 

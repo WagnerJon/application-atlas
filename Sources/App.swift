@@ -95,12 +95,7 @@ struct ContentView: View {
                         Button { newApplication() } label: { Label("New application", systemImage: "plus").padding(.vertical, 5) }.buttonStyle(.borderedProminent)
                     }
                     if page == .dashboard {
-                        HStack(spacing: 14) {
-                            metric("APPLICATIONS", value: store.applications.count, icon: "paperplane", color: .teal)
-                            metric("AWAITING REPLY", value: store.applications.filter { $0.status == .sent }.count, icon: "clock", color: .blue)
-                            metric("RESPONSES", value: store.applications.filter { $0.status.isResponse }.count, icon: "bubble.left.and.bubble.right", color: .indigo)
-                            metric("OFFERS", value: store.applications.filter { $0.status == .offer }.count, icon: "star", color: .green)
-                        }
+                        overviewMetrics
                         SankeyView(applications: store.applications, categories: store.categories, selectedStatus: journeyFilter) { status in
                             journeyFilter = journeyFilter == status ? nil : status
                             statusFilter = nil
@@ -208,11 +203,35 @@ struct ContentView: View {
             .accessibilityLabel(field == .status ? "Sort by status" : "Sort by sent date")
             .accessibilityValue(applicationSort.field == field ? (applicationSort.ascending ? "Ascending" : "Descending") : "Not sorted")
     }
-    func metric(_ label: String, value: Int, icon: String, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack { Text(label).font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundStyle(.secondary); Spacer(); Image(systemName: icon).foregroundStyle(color) }
-            Text("\(value)").font(.system(size: 34, weight: .semibold, design: .rounded))
-        }.padding(20).frame(maxWidth: .infinity, alignment: .leading).background(.background, in: RoundedRectangle(cornerRadius: 14))
+    private var overviewMetrics: some View {
+        let applications = store.applications
+        let total = applications.count
+        return HStack(spacing: 12) {
+            metric("APPLICATIONS", value: total, total: total, icon: "paperplane", color: .teal)
+            metric("AWAITING REPLY", value: applications.filter { $0.status == .sent }.count, total: total, icon: "clock", color: .blue)
+            metric("RESPONSES", value: applications.filter { $0.status.isResponse }.count, total: total, icon: "bubble.left.and.bubble.right", color: .indigo)
+            metric("INTERVIEWS", value: applications.filter { $0.reached(.interview) }.count, total: total, icon: "person.2", color: .orange)
+            metric("OFFERS", value: applications.filter { $0.status == .offer }.count, total: total, icon: "star", color: .green)
+        }
+    }
+    private func metric(_ label: String, value: Int, total: Int, icon: String, color: Color) -> some View {
+        let share = total > 0 ? Double(value) / Double(total) : 0
+        let percent = share.formatted(.percent.precision(.fractionLength(0)))
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 4) {
+                Text(label).font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                Image(systemName: icon).foregroundStyle(color)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text("\(value)").font(.system(size: 34, weight: .semibold, design: .rounded))
+                Text("(\(percent))").font(.system(size: 14, weight: .medium, design: .rounded)).foregroundStyle(.secondary)
+            }.lineLimit(1).minimumScaleFactor(0.65)
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(.background, in: RoundedRectangle(cornerRadius: 14))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(label))
+            .accessibilityValue("\(value), \(percent) of all applications")
     }
     func applicationRow(_ application: Application) -> some View {
         HStack(spacing: 12) {
