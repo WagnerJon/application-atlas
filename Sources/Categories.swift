@@ -87,7 +87,7 @@ struct ApplicationCategory: Codable, Identifiable, Equatable {
     }
 }
 struct ApplicationDatabase: Codable {
-    var version = 2
+    var version = 3
     var applications: [Application]
     var categories: [ApplicationCategory]
     static func read(_ data: Data) throws -> Self {
@@ -98,7 +98,7 @@ struct ApplicationDatabase: Codable {
             return migrated
         }
         let database = try decoder.decode(Self.self, from: data)
-        guard database.version == 2 else { throw AtlasBackup.Failure.invalid("This application database was written by an unsupported version.") }
+        guard (2...3).contains(database.version) else { throw AtlasBackup.Failure.invalid("This application database was written by an unsupported version.") }
         try ApplicationCategory.validate(database.categories, applications: database.applications)
         return database
     }

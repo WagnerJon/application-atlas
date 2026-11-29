@@ -18,6 +18,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test storage, backup, and categories
         run: ./scripts/test.sh
+      - name: Test listing PDF capture
+        run: ./scripts/test-listing.sh
       - name: Build native app
         run: ./scripts/build.sh
   release:

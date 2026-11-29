@@ -2,7 +2,7 @@ import Foundation
 
 struct AtlasBackup: Codable {
     var format = "application-atlas-backup"
-    var version = 2
+    var version = 3
     var createdAt = Date()
     var applications: [Application]
     var attachments: [String: Data]
@@ -19,11 +19,11 @@ struct AtlasBackup: Codable {
         !name.isEmpty && name != "." && name != ".." && !name.contains("/") && !name.contains("\\") && !name.contains(":") && !name.contains("\0")
     }
     func validate() throws {
-        guard format == "application-atlas-backup", (version == 1 || version == 2) else { throw Failure.invalid("This is not a supported Application Atlas backup.") }
-        if version == 2 && categories == nil { throw Failure.invalid("This backup is missing its categories.") }
+        guard format == "application-atlas-backup", (1...3).contains(version) else { throw Failure.invalid("This is not a supported Application Atlas backup.") }
+        if version >= 2 && categories == nil { throw Failure.invalid("This backup is missing its categories.") }
         try ApplicationCategory.validate(resolvedCategories, applications: applications)
         guard Set(applications.map(\.id)).count == applications.count else { throw Failure.invalid("The backup contains duplicate application IDs.") }
-        let referenced = Set(applications.flatMap(\.attachments).map(\.storedName))
+        let referenced = Set(applications.flatMap(\.storedDocuments).map(\.storedName))
         guard Set(attachments.keys) == referenced, referenced.allSatisfy(Self.validFilename),
               Set(referenced.map { $0.lowercased() }).count == referenced.count else {
             throw Failure.invalid("The backup has missing documents or invalid document filenames.")
@@ -45,7 +45,7 @@ struct AtlasBackup: Codable {
     static func capture(applications: [Application], directory: URL, categories: [ApplicationCategory]? = nil) throws -> AtlasBackup {
         var files: [String: Data] = [:]
         var total = 0
-        for attachment in applications.flatMap(\.attachments) where files[attachment.storedName] == nil {
+        for attachment in applications.flatMap(\.storedDocuments) where files[attachment.storedName] == nil {
             guard validFilename(attachment.storedName) else { throw Failure.invalid("An attachment has an invalid storage filename.") }
             let url = directory.appendingPathComponent("Attachments").appendingPathComponent(attachment.storedName)
             let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
@@ -90,13 +90,16 @@ enum ApplicationCSV {
             let safe = first.map { "=+-@".contains($0) } == true ? "'" + value : value
             return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }
-        let header = ["ID", "Role", "Organization", "Category", "Status", "Sent date", "Days awaiting reply", "Deadline", "Location", "URL", "Notes", "Documents", "Journey"]
-        let rows = applications.map { application in
-            [application.id.uuidString, application.role, application.organization, categories.first { $0.id == application.kind.rawValue }?.name ?? application.kind.rawValue,
+        let header = ["ID", "Role", "Organization", "Category", "Status", "Sent date", "Days awaiting reply", "Deadline", "Location", "URL", "Notes", "Documents", "Journey", "Listing URL", "Listing saved date"]
+        let rows: [[String]] = applications.map { application in
+            var fields: [String] = [application.id.uuidString, application.role, application.organization, categories.first { $0.id == application.kind.rawValue }?.name ?? application.kind.rawValue,
              application.status.rawValue, date(application.sentDate), application.daysAwaitingReply(asOf: now, calendar: calendar).map(String.init) ?? "",
              date(application.deadline), application.location, application.url, application.notes,
              application.attachments.map(\.name).joined(separator: "; "),
              application.history.map { "\($0.status.rawValue) (\(date($0.date)))" }.joined(separator: " → ")]
+            fields.append(application.listing?.sourceURL ?? "")
+            fields.append(date(application.listing?.savedAt))
+            return fields
         }
         return ([header] + rows).map { $0.map(cell).joined(separator: ",") }.joined(separator: "\r\n") + "\r\n"
     }

@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 
 struct ApplicationEditor: View {
     @EnvironmentObject var store: ApplicationStore
@@ -12,6 +13,7 @@ struct ApplicationEditor: View {
     @State private var nextStatus: ApplicationStatus = .response
     @State private var stepDate = Date()
     @State private var editingStep: StatusEvent?
+    @State private var capturingListing = false
     var isNew: Bool
     var body: some View {
         VStack(spacing: 0) {
@@ -63,6 +65,7 @@ struct ApplicationEditor: View {
                         DatePicker("Deadline", selection: Binding(get: { application.deadline ?? Date() }, set: { application.deadline = $0 }), displayedComponents: .date)
                     }
                 }
+                listingSection
                 Section("Application journey") {
                     ForEach(application.history) { event in
                         HStack {
@@ -119,8 +122,52 @@ struct ApplicationEditor: View {
                     application.updateStep(id: updated.id, status: updated.status, date: updated.date)
                 }, onRemove: { application.removeStep(id: event.id) })
             }
-            .onDisappear { if !committed { store.removeUnused(imported) } }
+            .sheet(isPresented: $capturingListing) {
+                if let url = ListingCapture.url(from: application.url) {
+                    ListingCaptureView(url: url) { data, source in try replaceListing(data, source: source.absoluteString) }
+                }
+            }
+            .onDisappear {
+                if committed { store.removeUnused(imported + removed) }
+                else { store.removeUnused(imported) }
+            }
             .alert("Unable to attach file", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) { Button("OK") { importError = nil } } message: { Text(importError ?? "") }
+    }
+    private var listingSection: some View {
+        Section("Job listing") {
+            if let listing = application.listing {
+                LabeledContent("Saved", value: listing.savedAt.formatted(date: .abbreviated, time: .shortened))
+                if let source = ListingCapture.url(from: listing.sourceURL) {
+                    Link("Original listing", destination: source)
+                }
+                HStack {
+                    Button("Open saved PDF") { store.open(listing.document) }
+                    Button("Remove", role: .destructive) {
+                        removed.append(listing.document); application.listing = nil
+                    }
+                }
+            }
+            HStack {
+                Button(application.listing == nil ? "Save listing from URL…" : "Replace from URL…") { capturingListing = true }
+                    .disabled(ListingCapture.url(from: application.url) == nil)
+                Button("Attach PDF instead…") { chooseListingPDF() }
+            }
+            Text("Use the Opportunity URL above to save a local PDF, even after the listing disappears online. Preview it before saving. Save application to keep it; Cancel discards changes.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+    private func replaceListing(_ data: Data, source: String) throws {
+        let document = try store.saveListingPDF(data)
+        imported.append(document)
+        if let previous = application.listing { removed.append(previous.document) }
+        application.listing = SavedListing(document: document, sourceURL: source, savedAt: Date())
+    }
+    private func chooseListingPDF() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.pdf]; panel.allowsMultipleSelection = false; panel.canChooseDirectories = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try replaceListing(Data(contentsOf: url), source: ListingCapture.url(from: application.url)?.absoluteString ?? "") }
+        catch { importError = error.localizedDescription }
     }
     private func chooseFiles() {
         let panel = NSOpenPanel(); panel.allowsMultipleSelection = true; panel.canChooseDirectories = false

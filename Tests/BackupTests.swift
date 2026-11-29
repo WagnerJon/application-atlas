@@ -46,6 +46,9 @@ import Foundation
         try Data("Cover letter – original version".utf8).write(to: original)
         let attachment = try store.importAttachment(original)
         application.attachments = [attachment]
+        let listingBytes = Data("%PDF-1.7\nSaved test job listing".utf8)
+        let listing = try store.saveListingPDF(listingBytes)
+        application.listing = SavedListing(document: listing, sourceURL: "https://example.org/jobs/123", savedAt: beforeDST)
         assert(store.save(application))
         let map = MapLocationStore(directory: store.directory)
         let paris = MapPlace(name: "Paris", latitude: 48.85, longitude: 2.35)
@@ -54,7 +57,7 @@ import Foundation
         let archiveURL = root.appendingPathComponent("backup.json")
         try backup.write(to: archiveURL)
         let loaded = try AtlasBackup.read(from: archiveURL)
-        assert(loaded.applications.count == 1 && loaded.attachments.count == 1 && loaded.mapSettings?.home == paris)
+        assert(loaded.applications.count == 1 && loaded.attachments.count == 2 && loaded.mapSettings?.home == paris)
 
         var changed = store.applications[0]
         changed.addStep(.rejected, on: afterDST)
@@ -66,6 +69,11 @@ import Foundation
         assert(store.applications.count == 1 && store.applications[0].status == .sent)
         let document = try Data(contentsOf: store.fileURL(attachment))
         assert(document == Data("Cover letter – original version".utf8))
+        let restoredListing = try Data(contentsOf: store.fileURL(listing))
+        assert(restoredListing == listingBytes)
+        assert(store.applications[0].listing?.sourceURL == "https://example.org/jobs/123")
+        assert(store.applications[0].listing?.savedAt == beforeDST)
+        assert(ApplicationCSV.text(store.applications).contains("https://example.org/jobs/123"))
         assert(MapLocationStore(directory: store.directory).preferences.home == paris)
         assert(ApplicationStore(directory: recovery).applications.count == 2)
         assert(ApplicationStore(directory: recovery).applications.first { $0.id == application.id }?.status == .rejected)
@@ -74,6 +82,25 @@ import Foundation
         func rejects(_ action: () throws -> Void) {
             do { try action(); assertionFailure("Invalid backup was accepted") } catch { }
         }
+        var missingListing = loaded; missingListing.attachments.removeValue(forKey: listing.storedName)
+        rejects { try missingListing.validate() }
+        var unsafeListing = loaded; unsafeListing.applications[0].listing?.document.storedName = "../outside.pdf"
+        rejects { try unsafeListing.validate() }
+        rejects { _ = try store.saveListingPDF(Data("not a PDF".utf8)) }
+        store.removeUnused([listing])
+        assert(manager.fileExists(atPath: store.fileURL(listing).path), "A listing in use must not be removed")
+        let unusedListing = try store.saveListingPDF(listingBytes)
+        store.removeUnused([unusedListing])
+        assert(!manager.fileExists(atPath: store.fileURL(unusedListing).path))
+        var oldBackup = loaded
+        oldBackup.version = 2; oldBackup.applications[0].listing = nil
+        oldBackup.attachments.removeValue(forKey: listing.storedName)
+        try oldBackup.validate()
+        var oldDatabase = ApplicationDatabase(applications: oldBackup.applications, categories: oldBackup.resolvedCategories)
+        oldDatabase.version = 2
+        let migratedDatabase = try ApplicationDatabase.read(JSONEncoder().encode(oldDatabase))
+        assert(migratedDatabase.applications[0].listing == nil)
+        print("PASS: listing PDF persistence, backup/restore, CSV, validation, cleanup, and older data compatibility")
         var unsupported = loaded; unsupported.version = 99
         rejects { try unsupported.validate() }
         var missing = loaded; missing.attachments = [:]

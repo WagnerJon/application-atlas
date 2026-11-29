@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 APP="build/Application Atlas.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build/module-cache
 VERSION="${ATLAS_VERSION:-$(cat VERSION)}"
-BUILD_NUMBER="${ATLAS_BUILD_NUMBER:-10}"
+BUILD_NUMBER="${ATLAS_BUILD_NUMBER:-11}"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Version must be X.Y.Z" >&2; exit 1; }
 [[ "$BUILD_NUMBER" =~ ^[0-9]+$ ]] || { echo "Build number must be numeric" >&2; exit 1; }
 ARCHS="${ATLAS_ARCHS:-$(uname -m)}"
@@ -12,7 +12,7 @@ source scripts/toolchain.sh
 BINARIES=()
 for arch in $ARCHS; do
     case "$arch" in arm64|x86_64) ;; *) echo "Unsupported architecture: $arch" >&2; exit 1 ;; esac
-    swiftc -O -parse-as-library "${SWIFT_FLAGS[@]}" Sources/*.swift -o "build/ApplicationAtlas-$arch" -framework SwiftUI -framework AppKit -framework MapKit -framework CoreLocation -target "$arch-apple-macosx14.0"
+    swiftc -O -parse-as-library "${SWIFT_FLAGS[@]}" Sources/*.swift -o "build/ApplicationAtlas-$arch" -framework SwiftUI -framework AppKit -framework MapKit -framework CoreLocation -framework WebKit -target "$arch-apple-macosx14.0"
     BINARIES+=("build/ApplicationAtlas-$arch")
 done
 [[ ${#BINARIES[@]} -gt 0 ]] || { echo "Specify at least one architecture" >&2; exit 1; }

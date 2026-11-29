@@ -29,6 +29,11 @@ struct StatusEvent: Codable, Identifiable {
     // Unknown for records created before status history was supported.
     var date: Date?
 }
+struct SavedListing: Codable {
+    var document: Attachment
+    var sourceURL: String
+    var savedAt: Date
+}
 struct Application: Codable, Identifiable {
     var id = UUID()
     var role = ""
@@ -42,6 +47,8 @@ struct Application: Codable, Identifiable {
     var notes = ""
     var attachments: [Attachment] = []
     var createdAt = Date()
+    var listing: SavedListing? = nil
+    var storedDocuments: [Attachment] { attachments + (listing.map { [$0.document] } ?? []) }
     var statusHistory: [StatusEvent]? = nil
     var history: [StatusEvent] {
         if let events = statusHistory, !events.isEmpty { return events }
@@ -183,7 +190,7 @@ struct Application: Codable, Identifiable {
     }
     @discardableResult func delete(_ application: Application) -> Bool {
         guard persist(applications.filter { $0.id != application.id }) else { return false }
-        for attachment in application.attachments { try? FileManager.default.removeItem(at: fileURL(attachment)) }
+        for attachment in application.storedDocuments { try? FileManager.default.removeItem(at: fileURL(attachment)) }
         return true
     }
     func categoryIcon(_ kind: ApplicationKind) -> CategoryIcon {
@@ -218,9 +225,15 @@ struct Application: Codable, Identifiable {
         try FileManager.default.copyItem(at: url, to: attachmentDirectory.appendingPathComponent(stored))
         return Attachment(name: url.lastPathComponent, storedName: stored)
     }
+    func saveListingPDF(_ data: Data) throws -> Attachment {
+        guard data.starts(with: Data("%PDF-".utf8)) else { throw AtlasBackup.Failure.invalid("Choose a valid PDF file.") }
+        let document = Attachment(name: "Job listing.pdf", storedName: UUID().uuidString + ".pdf")
+        try data.write(to: fileURL(document), options: .atomic)
+        return document
+    }
     func fileURL(_ attachment: Attachment) -> URL { attachmentDirectory.appendingPathComponent(attachment.storedName) }
     func removeUnused(_ attachments: [Attachment]) {
-        let used = Set(applications.flatMap(\.attachments).map(\.storedName))
+        let used = Set(applications.flatMap(\.storedDocuments).map(\.storedName))
         for file in attachments where !used.contains(file.storedName) { try? FileManager.default.removeItem(at: fileURL(file)) }
     }
     func open(_ attachment: Attachment) {
