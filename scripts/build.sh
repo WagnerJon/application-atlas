@@ -36,6 +36,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
+cp mcp/atlas.py "$APP/Contents/Resources/atlas.py"
 cp LICENSE "$APP/Contents/Resources/LICENSE.txt"
 codesign --force --sign - "$APP"
 codesign --verify --strict "$APP"

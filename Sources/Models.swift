@@ -188,6 +188,44 @@ struct Application: Codable, Identifiable {
         restoreRevision = UUID()
         return recoveryURL
     }
+    private struct AssistantRecord: Decodable {
+        let id: UUID
+        let role, organization, category: String
+        let location, url: String?
+        let status: ApplicationStatus
+        let sentDate: Date?
+    }
+
+    func importAssistantRecords() {
+        let inbox = directory.appendingPathComponent("MCP Inbox", isDirectory: true)
+        guard canWrite, let files = try? FileManager.default.contentsOfDirectory(at: inbox, includingPropertiesForKeys: nil) else { return }
+        for file in files where file.pathExtension == "json" {
+            do {
+                let record = try JSONDecoder().decode(AssistantRecord.self, from: Data(contentsOf: file))
+                if !applications.contains(where: { $0.id == record.id }) {
+                    guard !record.role.isEmpty, !record.organization.isEmpty,
+                          categories.contains(where: { $0.id == record.category }) else {
+                        throw AtlasBackup.Failure.invalid("Check the role, organization and category.")
+                    }
+                    var app = Application()
+                    app.id = record.id
+                    app.role = record.role
+                    app.organization = record.organization
+                    app.kind = ApplicationKind(rawValue: record.category)
+                    app.location = record.location ?? ""
+                    app.url = record.url ?? ""
+                    app.status = record.status
+                    app.sentDate = record.sentDate
+                    guard save(app) else { return }
+                }
+                try FileManager.default.removeItem(at: file)
+            } catch {
+                self.error = "Assistant import failed for " + file.lastPathComponent + ". " + error.localizedDescription
+                try? FileManager.default.moveItem(at: file, to: file.appendingPathExtension("failed"))
+            }
+        }
+    }
+
     @discardableResult func delete(_ application: Application) -> Bool {
         guard persist(applications.filter { $0.id != application.id }) else { return false }
         for attachment in application.storedDocuments { try? FileManager.default.removeItem(at: fileURL(attachment)) }

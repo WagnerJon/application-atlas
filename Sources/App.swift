@@ -7,6 +7,8 @@ import AppKit
         WindowGroup("Application Atlas") {
             ContentView().environmentObject(store).frame(minWidth: 1040, minHeight: 720)
                 .tint(.teal)
+                .onAppear { store.importAssistantRecords() }
+                .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in store.importAssistantRecords() }
         }.defaultSize(width: 1220, height: 850)
             .commands { CommandGroup(replacing: .newItem) { Button("New application") { NotificationCenter.default.post(name: .newApplication, object: nil) }.keyboardShortcut("n") } }
     }

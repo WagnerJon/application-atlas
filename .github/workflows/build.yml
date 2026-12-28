@@ -18,6 +18,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test storage, backup, and categories
         run: ./scripts/test.sh
+      - name: Test assistant import and lookup
+        run: ./scripts/test-mcp.sh
       - name: Test listing PDF capture
         run: ./scripts/test-listing.sh
       - name: Build native app

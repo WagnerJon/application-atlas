@@ -118,3 +118,22 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidance. The app icon wa
 Run `./scripts/test-listing.sh` on macOS to check URL validation and full-page PDF capture with a local test page.
 
 Version 1.2 uses database and backup format 3 to preserve saved listings. Existing data and older backups still load. Use version 1.2 or later to open data or restore backups saved by this version. Listing previews load the supplied website directly using macOS WebKit; no external archiving service is used, and preview cookies are not retained. A captured PDF preserves the page as it appeared, not interactive content or linked documents.
+
+## Connect an AI assistant
+
+Build this version and place Application Atlas in Applications. Configure a local MCP client to launch Python 3 with the bundled script. For clients using JSON configuration, add this server (adjust the paths for your installation).
+
+```json
+{
+  "mcpServers": {
+    "application-atlas": {
+      "command": "/usr/bin/env",
+      "args": ["python3", "/Applications/Application Atlas.app/Contents/Resources/atlas.py"]
+    }
+  }
+}
+```
+
+The server uses standard input and output and requires Python 3.8 or newer. Connecting it allows your chosen client to read organization, role, category ID, location, URL, dates, status and journey history, and to queue new records. Your client may send tool results to its model provider. Notes and attached files are outside the tool interface.
+
+Try “Where have I applied in Berlin?” or “Add a PhD application at Example University, sent on 2026-11-20.” The assistant can use **list_applications**, **list_categories**, and **add_application**. New records default to Draft. Keep Atlas open for additions to appear within five seconds, or open it later to import queued records. Each successful addition returns a new ID. Look up an existing application before recording it again.
